@@ -55,7 +55,7 @@ Welcome to the YouTube MP3 Converter wiki! Here you'll find comprehensive docume
 - 🔄 Automatic cleanup
 
 ## Quick Start
-``php
+```php
 use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
 use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
 $progress = new FileProgress(DIR . '/progress');
@@ -67,7 +67,7 @@ $progress
 );
 $result = $converter->processVideo('https://www.youtube.com/watch?v=VIDEO_ID');`
 
-``
+```
 
 
 ## Support
