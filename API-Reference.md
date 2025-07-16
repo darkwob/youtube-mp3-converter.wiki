@@ -14,56 +14,105 @@ namespace Darkwob\YoutubeMp3Converter\Converter;
 class YouTubeConverter implements ConverterInterface
 {
     /**
-     * Constructor
-     * @param string $binPath       Path to FFmpeg binary directory
-     * @param string $downloadPath  Path to download directory
+     * Constructor (5 parameters required)
+     * @param string $binPath       Path to FFmpeg and yt-dlp binary directory
+     * @param string $outputPath    Path to output directory
      * @param string $tempPath      Path to temporary directory
      * @param ProgressInterface $progress Progress tracker instance
+     * @param ConverterOptions|null $options Converter options
      */
     public function __construct(
         string $binPath,
-        string $downloadPath,
+        string $outputPath,
         string $tempPath,
-        ProgressInterface $progress
+        ProgressInterface $progress,
+        ?ConverterOptions $options = null
     );
 
     /**
      * Process a single video
      * @param string $url           YouTube video URL
-     * @param ConverterOptions|null $options Custom options
-     * @return ConversionResult
+     * @return ConversionResult     Result object with video information
      * @throws ConverterException
      */
-    public function processVideo(
-        string $url,
-        ?ConverterOptions $options = null
-    ): ConversionResult;
+    public function processVideo(string $url): ConversionResult;
 
     /**
-     * Process a playlist
-     * @param string $url           YouTube playlist URL
-     * @param ConverterOptions|null $options Custom options
-     * @return ConversionResult[]
+     * Get video information without downloading
+     * @param string $url           YouTube video URL
+     * @return array                Video metadata
      * @throws ConverterException
      */
-    public function processPlaylist(
-        string $url,
-        ?ConverterOptions $options = null
-    ): array;
+    public function getVideoInfo(string $url): array;
 
     /**
-     * Get progress information
-     * @param string $id            Video/Process ID
-     * @return ProgressData
+     * Download video (internal method)
+     * @param string $url           YouTube video URL
+     * @param string $id            Unique process ID
+     * @return string               Downloaded file path
+     * @throws ConverterException
      */
-    public function getProgress(string $id): ProgressData;
+    public function downloadVideo(string $url, string $id): string;
+}
+```
+
+## ConversionResult Class
+
+Result object returned by processVideo method.
+
+```php
+namespace Darkwob\YoutubeMp3Converter\Converter;
+
+readonly class ConversionResult
+{
+    public function __construct(
+        public string $outputPath,  // Full file path
+        public string $title,       // Video title
+        public string $videoId,     // Internal process ID
+        public string $format,      // Audio format (mp3, aac, etc.)
+        public int $size,          // File size in bytes
+        public float $duration     // Duration in seconds
+    ) {}
 
     /**
-     * Clean up temporary files
-     * @param int $hours            Delete files older than X hours
-     * @return bool
+     * Get the output file path
      */
-    public function cleanup(int $hours = 24): bool;
+    public function getOutputPath(): string;
+
+    /**
+     * Get the video title
+     */
+    public function getTitle(): string;
+
+    /**
+     * Get the video ID
+     */
+    public function getVideoId(): string;
+
+    /**
+     * Get the audio format
+     */
+    public function getFormat(): string;
+
+    /**
+     * Get the file size in bytes
+     */
+    public function getSize(): int;
+
+    /**
+     * Get the duration in seconds
+     */
+    public function getDuration(): float;
+
+    /**
+     * Convert to array representation
+     */
+    public function toArray(): array;
+
+    /**
+     * Create from array data
+     */
+    public static function fromArray(array $data): self;
 }
 ```
 
@@ -78,145 +127,258 @@ class ConverterOptions
 {
     /**
      * Set audio format
-     * @param string $format        Format (mp3, aac, wav, etc.)
+     * @param string $format        Format: mp3, aac, wav, m4a, opus, vorbis, flac
      * @return self
+     * @throws ConverterException   If format is not supported
      */
     public function setAudioFormat(string $format): self;
 
     /**
      * Set audio quality
-     * @param string $quality       Quality (128k, 192k, 320k, etc.)
+     * @param int $quality          Quality level 0-9 (0 = highest quality)
      * @return self
+     * @throws ConverterException   If quality is not in valid range
      */
-    public function setAudioQuality(string $quality): self;
+    public function setAudioQuality(int $quality): self;
 
     /**
-     * Enable/disable metadata
-     * @param bool $add            Whether to add metadata
+     * Set custom metadata
+     * @param array $metadata       Metadata array ['artist' => 'Name', 'album' => 'Album']
      * @return self
      */
-    public function setAddMetadata(bool $add): self;
+    public function setMetadata(array $metadata): self;
 
     /**
-     * Enable/disable thumbnail
-     * @param bool $add            Whether to add thumbnail
+     * Enable/disable thumbnail embedding
+     * @param bool $enable          Whether to embed thumbnail as album art
      * @return self
      */
-    public function setAddThumbnail(bool $add): self;
+    public function enableThumbnail(bool $enable = true): self;
 
     /**
-     * Set output filename template
-     * @param string $template      Filename template
+     * Set playlist items to process
+     * @param string $items         Item selection (e.g., '1,3,5-7')
+     * @return self
+     */
+    public function setPlaylistItems(string $items): self;
+
+    /**
+     * Set date filter (after)
+     * @param string $date          Date in YYYYMMDD format
+     * @return self
+     */
+    public function setDateAfter(string $date): self;
+
+    /**
+     * Set date filter (before)
+     * @param string $date          Date in YYYYMMDD format
+     * @return self
+     */
+    public function setDateBefore(string $date): self;
+
+    /**
+     * Set file size limit
+     * @param string $limit         Size limit (e.g., '50M', '100M', '1G')
+     * @return self
+     */
+    public function setFileSizeLimit(string $limit): self;
+
+    /**
+     * Set output template
+     * @param string $template      Template string (e.g., '%(title)s.%(ext)s')
      * @return self
      */
     public function setOutputTemplate(string $template): self;
+
+    /**
+     * Set proxy
+     * @param string $proxy         Proxy URL (e.g., 'socks5://127.0.0.1:1080')
+     * @return self
+     */
+    public function setProxy(string $proxy): self;
+
+    /**
+     * Set rate limit
+     * @param int $limit            Download speed limit in KB/s
+     * @return self
+     */
+    public function setRateLimit(int $limit): self;
+
+    // Getter methods
+    public function getAudioFormat(): string;
+    public function getAudioQuality(): int;
+    public function getMetadata(): array;
+    public function shouldEmbedThumbnail(): bool;
+    public function hasMetadata(): bool;
+    public function getPlaylistItems(): ?string;
+    public function getDateAfter(): ?string;
+    public function getDateBefore(): ?string;
+    public function getFileSizeLimit(): ?string;
+    public function getOutputTemplate(): ?string;
+    public function getProxy(): ?string;
+    public function getRateLimit(): ?int;
+    public function toArray(): array;
 }
 ```
 
-## ProgressInterface
+## Progress Tracking
 
-Interface for progress tracking implementations.
+### FileProgress Class
+
+File-based progress tracking implementation.
 
 ```php
-namespace Darkwob\YoutubeMp3Converter\Progress\Interfaces;
+namespace Darkwob\YoutubeMp3Converter\Progress;
 
-interface ProgressInterface
+class FileProgress implements ProgressInterface
 {
     /**
-     * Update progress information
-     * @param string $id           Process ID
-     * @param array $data          Progress data
-     * @return bool
+     * Constructor
+     * @param string $progressDir   Directory to store progress files
      */
-    public function update(string $id, array $data): bool;
+    public function __construct(string $progressDir);
 
     /**
-     * Get progress information
-     * @param string $id           Process ID
-     * @return array|null
+     * Update progress
+     * @param string $id            Process ID
+     * @param string $status        Status (starting, downloading, converting, completed, error)
+     * @param float $progress       Progress percentage (0.0 - 100.0)
+     * @param string $message       Status message
+     */
+    public function update(string $id, string $status, float $progress, string $message): void;
+
+    /**
+     * Get current progress
+     * @param string $id            Process ID
+     * @return array|null           Progress data or null if not found
      */
     public function get(string $id): ?array;
 
     /**
-     * Delete progress information
-     * @param string $id           Process ID
-     * @return bool
+     * Remove progress record
+     * @param string $id            Process ID
      */
-    public function delete(string $id): bool;
+    public function remove(string $id): void;
 }
 ```
 
-## ConversionResult Class
+### RedisProgress Class
 
-Result object returned after conversion.
+Redis-based progress tracking implementation.
 
 ```php
-namespace Darkwob\YoutubeMp3Converter\Converter;
+namespace Darkwob\YoutubeMp3Converter\Progress;
 
-class ConversionResult
+class RedisProgress implements ProgressInterface
 {
     /**
-     * Get output file path
-     * @return string
+     * Constructor
+     * @param \Redis|\Predis\Client $redis   Redis client instance
+     * @param string $prefix                 Key prefix for Redis storage
+     * @param int $defaultTtl               Default TTL for progress records
      */
-    public function getOutputPath(): string;
+    public function __construct(
+        $redis,
+        string $prefix = 'progress:',
+        int $defaultTtl = 3600
+    );
+
+    // Same methods as FileProgress
+    public function update(string $id, string $status, float $progress, string $message): void;
+    public function get(string $id): ?array;
+    public function remove(string $id): void;
+}
+```
+
+## RemoteConverter Class
+
+Remote server-based conversion.
+
+```php
+namespace Darkwob\YoutubeMp3Converter\Converter\Remote;
+
+class RemoteConverter implements ConverterInterface
+{
+    /**
+     * Constructor
+     * @param string $serverUrl             Remote server URL
+     * @param string $authToken             Authentication token
+     * @param ProgressInterface $progress   Progress tracker
+     * @param array $options               Additional options
+     * @param int $timeout                 Request timeout (default: 3600)
+     * @param int $connectTimeout          Connection timeout (default: 10)
+     */
+    public function __construct(
+        string $serverUrl,
+        string $authToken,
+        ProgressInterface $progress,
+        array $options = [],
+        int $timeout = 3600,
+        int $connectTimeout = 10
+    );
 
     /**
-     * Get video title
-     * @return string
+     * Process video on remote server
+     * @param string $url           YouTube video URL
+     * @return ConversionResult     Result object
+     * @throws ConverterException
      */
-    public function getTitle(): string;
+    public function processVideo(string $url): ConversionResult;
 
     /**
-     * Get video ID
-     * @return string
+     * Get video information from remote server
+     * @param string $url           YouTube video URL
+     * @return array                Video metadata
+     * @throws ConverterException
      */
-    public function getVideoId(): string;
+    public function getVideoInfo(string $url): array;
 
     /**
-     * Get file format
-     * @return string
+     * Download video from remote server
+     * @param string $url           YouTube video URL
+     * @param string $id            Process ID
+     * @return string               Downloaded file path
+     * @throws ConverterException
      */
-    public function getFormat(): string;
-
-    /**
-     * Get file size in bytes
-     * @return int
-     */
-    public function getSize(): int;
-
-    /**
-     * Get duration in seconds
-     * @return int
-     */
-    public function getDuration(): int;
+    public function downloadVideo(string $url, string $id): string;
 }
 ```
 
 ## Exception Classes
 
-Available exception classes for error handling.
+### ConverterException
+
+Main exception class with static factory methods.
 
 ```php
 namespace Darkwob\YoutubeMp3Converter\Converter\Exceptions;
 
 class ConverterException extends \Exception
 {
-    const VIDEO_NOT_FOUND = 404;
-    const NETWORK_ERROR = 500;
-    const CONVERSION_FAILED = 600;
-    const INVALID_URL = 400;
-    const FFMPEG_ERROR = 601;
-    const PERMISSION_ERROR = 403;
-    const DISK_SPACE_ERROR = 507;
+    // Static factory methods
+    public static function invalidUrl(string $url): self;
+    public static function downloadFailed(string $url, string $reason): self;
+    public static function conversionFailed(string $file, string $reason): self;
+    public static function fileNotFound(string $path): self;
+    public static function invalidFormat(string $format): self;
+    public static function invalidQuality(int $quality): self;
+    public static function missingDependency(string $dependency): self;
+    public static function videoInfoFailed(string $reason = ''): self;
+    public static function networkError(string $url, string $reason): self;
+    public static function remoteServerError(string $url, string $reason): self;
+    // ... more exception types
 }
+```
 
+### ProgressException
+
+Progress tracking specific exceptions.
+
+```php
 namespace Darkwob\YoutubeMp3Converter\Progress\Exceptions;
 
 class ProgressException extends \Exception
 {
-    const STORAGE_ERROR = 700;
-    const INVALID_DATA = 701;
-    const CONNECTION_ERROR = 702;
+    // Progress-specific error handling
 }
 ```

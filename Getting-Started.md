@@ -1,102 +1,285 @@
 # Getting Started
 
+This guide will help you get up and running with the YouTube MP3 Converter library.
+
 ## Prerequisites
 
-Before installing the YouTube MP3 Converter, make sure you have:
+### System Requirements
+- **PHP 8.4+** with required extensions:
+  - `json` extension
+  - `exec()` function enabled
+  - File system write permissions
 
-- PHP 8.0 or higher
-- Composer installed
-- Redis server (optional, for progress tracking)
-- FFmpeg installed on your system
-- Sufficient disk space for downloads
+### External Tools (Manual Installation Required)
+
+The library requires two external tools that you must download and install manually:
+
+1. **yt-dlp** - YouTube video downloader
+2. **FFmpeg** - Audio/video processing
+
+> ⚠️ **Important**: This library does NOT automatically download these tools. You must install them yourself for security and control.
 
 ## Installation
 
-1. Install via Composer:
+### 1. Install Library via Composer
+
 ```bash
-composer require darkwob/youtube-mp3-converter
+composer require darkweb/youtube-mp3-converter
 ```
 
-2. Install FFmpeg (if not already installed):
+### 2. Create Binary Directory
 
-### For Windows:
-- Download FFmpeg from official website
-- Add FFmpeg to system PATH
+Create a `bin/` directory in your project root:
 
-### For Linux:
 ```bash
-sudo apt update
-sudo apt install ffmpeg
+mkdir bin
 ```
 
-### For macOS:
+Your directory structure should look like:
+```
+your-project/
+├── composer.json
+├── vendor/
+├── bin/           # Create this directory
+└── src/
+```
+
+### 3. Download Required Tools
+
+#### yt-dlp Installation
+
+**Windows:**
 ```bash
+# Download yt-dlp.exe
+curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe -o bin/yt-dlp.exe
+```
+
+**Linux:**
+```bash
+# Download yt-dlp
+curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o bin/yt-dlp
+chmod +x bin/yt-dlp
+```
+
+**macOS:**
+```bash
+# Download yt-dlp for macOS
+curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos -o bin/yt-dlp
+chmod +x bin/yt-dlp
+```
+
+#### FFmpeg Installation
+
+**Windows:**
+1. Download from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip)
+2. Extract the zip file
+3. Copy `ffmpeg.exe` to your `bin/` directory
+
+**Linux:**
+```bash
+# Download static build
+wget https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
+tar -xf ffmpeg-release-amd64-static.tar.xz
+cp ffmpeg-*-amd64-static/ffmpeg bin/
+chmod +x bin/ffmpeg
+```
+
+**macOS:**
+```bash
+# Option 1: Use Homebrew (if available)
 brew install ffmpeg
+cp $(which ffmpeg) bin/
+
+# Option 2: Direct download
+curl -L https://evermeet.cx/ffmpeg/ffmpeg-latest.zip -o ffmpeg.zip
+unzip ffmpeg.zip
+mv ffmpeg bin/
+chmod +x bin/ffmpeg
 ```
 
-## Basic Setup
+### 4. Verify Installation
 
-1. Create a new instance of the converter:
+Check that your binaries are properly installed:
 
 ```php
-use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
-use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
+<?php
 
-// Define your directories
-define('BASE_DIR', __DIR__);
-define('BIN_DIR', BASE_DIR . '/bin');
-define('DOWNLOAD_DIR', BASE_DIR . '/downloads');
-define('TEMP_DIR', BASE_DIR . '/temp');
-define('PROGRESS_DIR', BASE_DIR . '/progress');
+require_once 'vendor/autoload.php';
 
-// Create progress tracker
-$progress = new FileProgress(PROGRESS_DIR);
+use Darkweb\YoutubeMp3Converter\Converter\Util\PlatformDetector;
 
-// Initialize converter
-$converter = new YouTubeConverter(
-    BIN_DIR,
-    DOWNLOAD_DIR,
-    TEMP_DIR,
-    $progress
-);
+// Check binary requirements
+$requirements = PlatformDetector::checkRequirements(['yt-dlp', 'ffmpeg']);
+
+foreach ($requirements as $binary => $info) {
+    if ($info['exists']) {
+        echo "✓ {$binary} found at: {$info['path']}\n";
+    } else {
+        echo "✗ {$binary} not found!\n";
+        echo "Instructions:\n{$info['instructions']}\n\n";
+    }
+}
+```
+
+Expected output when everything is set up correctly:
+```
+✓ yt-dlp found at: /path/to/your/project/bin/yt-dlp
+✓ ffmpeg found at: /path/to/your/project/bin/ffmpeg
 ```
 
 ## Directory Structure
 
+After completing installation, your project should have this structure:
+
 ```
 your-project/
-├── bin/           # FFmpeg binary location
-├── downloads/     # Downloaded MP3 files
-├── temp/         # Temporary files
-├── progress/     # Progress tracking files
-└── vendor/       # Composer dependencies
+├── composer.json
+├── composer.lock
+├── vendor/
+│   └── darkweb/
+│       └── youtube-mp3-converter/
+├── bin/
+│   ├── yt-dlp(.exe)      # Platform-specific
+│   └── ffmpeg(.exe)      # Platform-specific
+└── src/
+    └── your-code.php
 ```
 
-## Environment Variables
+## Basic Configuration
 
-Create a `.env` file in your project root:
+### Create Required Directories
 
-```env
-FFMPEG_PATH=/path/to/ffmpeg
-DOWNLOAD_DIR=/path/to/downloads
-TEMP_DIR=/path/to/temp
-REDIS_HOST=localhost     # Optional
-REDIS_PORT=6379         # Optional
-REDIS_PASSWORD=null     # Optional
+```php
+<?php
+
+// Create directories for downloads and temp files
+$directories = ['downloads', 'temp', 'progress'];
+
+foreach ($directories as $dir) {
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+        echo "Created directory: {$dir}\n";
+    }
+}
 ```
 
-## Permissions
+### Test Basic Functionality
 
-Ensure these directories have proper write permissions:
+```php
+<?php
 
+require_once 'vendor/autoload.php';
+
+use Darkweb\YoutubeMp3Converter\Converter\YouTubeConverter;
+use Darkweb\YoutubeMp3Converter\Progress\FileProgress;
+use Darkweb\YoutubeMp3Converter\Converter\Options\ConverterOptions;
+
+try {
+    // Create converter instance
+    $converter = new YouTubeConverter(
+        outputPath: './downloads',
+        tempPath: './temp',
+        progress: new FileProgress('./progress')
+    );
+    
+    echo "✓ YouTubeConverter created successfully!\n";
+    echo "✓ All binaries found and ready to use.\n";
+    
+} catch (\Exception $e) {
+    echo "✗ Setup error: " . $e->getMessage() . "\n";
+}
+```
+
+## Custom Binary Paths (Optional)
+
+If you prefer to install binaries in different locations, you can use custom paths:
+
+```php
+<?php
+
+use Darkweb\YoutubeMp3Converter\Converter\Util\PlatformDetector;
+
+// Test custom paths
+try {
+    // Custom yt-dlp location
+    $ytdlp = PlatformDetector::getExecutablePath('yt-dlp', '/usr/local/bin/yt-dlp');
+    echo "Custom yt-dlp: {$ytdlp}\n";
+    
+    // Custom ffmpeg location  
+    $ffmpeg = PlatformDetector::getExecutablePath('ffmpeg', '/opt/ffmpeg/bin/ffmpeg');
+    echo "Custom ffmpeg: {$ffmpeg}\n";
+    
+} catch (\RuntimeException $e) {
+    echo "Custom path error: " . $e->getMessage() . "\n";
+}
+```
+
+## Troubleshooting Installation
+
+### Common Issues
+
+**1. Permission Denied (Linux/macOS)**
 ```bash
-chmod 755 downloads/
-chmod 755 temp/
-chmod 755 progress/
+chmod +x bin/yt-dlp
+chmod +x bin/ffmpeg
+```
+
+**2. Command Not Found**
+- Verify files are in the correct `bin/` directory
+- Check file names match platform expectations
+- Ensure files are executable
+
+**3. Path Issues**
+- Use forward slashes `/` or `DIRECTORY_SEPARATOR` in paths
+- Avoid spaces in directory names
+- Use absolute paths when in doubt
+
+### Verification Commands
+
+Test binaries manually:
+
+**yt-dlp:**
+```bash
+# Windows
+bin\yt-dlp.exe --version
+
+# Linux/macOS  
+./bin/yt-dlp --version
+```
+
+**FFmpeg:**
+```bash
+# Windows
+bin\ffmpeg.exe -version
+
+# Linux/macOS
+./bin/ffmpeg -version
 ```
 
 ## Next Steps
 
-- Check out [Basic Usage](Basic-Usage) for conversion examples
-- Learn about [Advanced Configuration](Advanced-Configuration)
-- Review [Security Best Practices](Security-Best-Practices) 
+Once installation is complete:
+
+1. **[Basic Usage](Basic-Usage.md)** - Learn simple conversion
+2. **[Advanced Configuration](Advanced-Configuration.md)** - Customize settings
+3. **[Examples](Examples.md)** - See real-world usage
+4. **[API Reference](API-Reference.md)** - Complete method documentation
+
+## Platform-Specific Notes
+
+### Windows
+- Use `.exe` extensions for executables
+- Path separators: `\` (handled automatically)
+- May need to exclude from antivirus scanning
+
+### Linux
+- Ensure execute permissions: `chmod +x`
+- Path separators: `/`
+- May need to install additional dependencies
+
+### macOS
+- Ensure execute permissions: `chmod +x`
+- May need to allow unsigned binaries in Security preferences
+- Use Homebrew for easier installation when possible
+
+Ready to start converting? Check out **[Basic Usage](Basic-Usage.md)** → 

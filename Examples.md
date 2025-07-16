@@ -1,7 +1,3 @@
-# Getting Started
-
-// ... existing code ...
-
 # Examples
 
 ## Basic Examples
@@ -10,23 +6,33 @@
 
 ```php
 use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
+use Darkwob\YoutubeMp3Converter\Converter\Options\ConverterOptions;
 use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
+use Darkwob\YoutubeMp3Converter\Converter\Exceptions\ConverterException;
 
-// Initialize
+// Initialize with options
 $progress = new FileProgress(__DIR__ . '/progress');
+$options = new ConverterOptions();
+$options->setAudioFormat('mp3')->setAudioQuality(0); // Highest quality
+
 $converter = new YouTubeConverter(
-    __DIR__ . '/bin',
-    __DIR__ . '/downloads',
-    __DIR__ . '/temp',
-    $progress
+    __DIR__ . '/bin',        // FFmpeg and yt-dlp binary path
+    __DIR__ . '/downloads',  // Output directory
+    __DIR__ . '/temp',       // Temporary directory
+    $progress,               // Progress tracker
+    $options                 // Converter options
 );
 
 // Simple download
 try {
     $result = $converter->processVideo('https://www.youtube.com/watch?v=VIDEO_ID');
+    
     echo "Downloaded: " . $result->getTitle() . "\n";
     echo "File: " . $result->getOutputPath() . "\n";
-    echo "Size: " . ($result->getSize() / 1024 / 1024) . " MB\n";
+    echo "Format: " . $result->getFormat() . "\n";
+    echo "Size: " . round($result->getSize() / 1024 / 1024, 2) . " MB\n";
+    echo "Duration: " . round($result->getDuration() / 60, 2) . " minutes\n";
+    
 } catch (ConverterException $e) {
     echo "Error: " . $e->getMessage() . "\n";
 }
@@ -41,159 +47,324 @@ $videos = [
     'https://www.youtube.com/watch?v=VIDEO_ID_3'
 ];
 
+$results = [];
+
 foreach ($videos as $video) {
     try {
         $result = $converter->processVideo($video);
-        echo "Successfully downloaded: " . $result->getTitle() . "\n";
+        $results[] = $result;
+        echo "✓ Downloaded: " . $result->getTitle() . "\n";
     } catch (ConverterException $e) {
-        echo "Failed to download {$video}: " . $e->getMessage() . "\n";
+        echo "✗ Failed {$video}: " . $e->getMessage() . "\n";
         continue;
     }
+}
+
+// Summary
+echo "\nDownload Summary:\n";
+echo "Total files: " . count($results) . "\n";
+$totalSize = array_sum(array_map(fn($r) => $r->getSize(), $results));
+echo "Total size: " . round($totalSize / 1024 / 1024, 2) . " MB\n";
+```
+
+### Get Video Information Only
+
+```php
+try {
+    $info = $converter->getVideoInfo('https://www.youtube.com/watch?v=VIDEO_ID');
+    
+    echo "Title: " . $info['title'] . "\n";
+    echo "Duration: " . gmdate('H:i:s', $info['duration']) . "\n";
+    echo "Upload Date: " . $info['upload_date'] . "\n";
+    echo "Uploader: " . $info['uploader'] . "\n";
+    echo "View Count: " . number_format($info['view_count']) . "\n";
+    echo "Description: " . substr($info['description'], 0, 200) . "...\n";
+    
+} catch (ConverterException $e) {
+    echo "Error getting info: " . $e->getMessage() . "\n";
 }
 ```
 
 ## Advanced Examples
 
-### Custom Quality and Format
+### High Quality Audio with Metadata
 
 ```php
 use Darkwob\YoutubeMp3Converter\Converter\Options\ConverterOptions;
 
-// Create options
 $options = new ConverterOptions();
 $options
-    ->setAudioFormat('mp3')
-    ->setAudioQuality('320k')
-    ->setAddMetadata(true)
-    ->setAddThumbnail(true)
-    ->setOutputTemplate('%(title)s - %(uploader)s.%(ext)s');
+    ->setAudioFormat('flac')           // Lossless audio
+    ->setAudioQuality(0)               // Highest quality
+    ->setMetadata([                    // Custom metadata
+        'artist' => 'Artist Name',
+        'album' => 'Album Name',
+        'genre' => 'Music',
+        'date' => '2024'
+    ])
+    ->enableThumbnail(true)            // Embed thumbnail
+    ->setOutputTemplate('%(artist)s - %(title)s.%(ext)s'); // Custom filename
 
-// Process with options
-$result = $converter->processVideo($videoUrl, $options);
+$converter = new YouTubeConverter($binPath, $outputPath, $tempPath, $progress, $options);
+
+try {
+    $result = $converter->processVideo($videoUrl);
+    echo "High quality FLAC created: " . $result->getOutputPath() . "\n";
+} catch (ConverterException $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+}
 ```
 
-### Playlist Download with Filters
+### Different Audio Formats
+
+```php
+// MP3 - Most compatible
+$mp3Options = new ConverterOptions();
+$mp3Options->setAudioFormat('mp3')->setAudioQuality(0);
+
+// AAC - Good quality/size ratio  
+$aacOptions = new ConverterOptions();
+$aacOptions->setAudioFormat('aac')->setAudioQuality(2);
+
+// OPUS - Best compression
+$opusOptions = new ConverterOptions();
+$opusOptions->setAudioFormat('opus')->setAudioQuality(3);
+
+$formats = [
+    'mp3' => $mp3Options,
+    'aac' => $aacOptions, 
+    'opus' => $opusOptions
+];
+
+foreach ($formats as $format => $options) {
+    $converter = new YouTubeConverter($binPath, $outputPath, $tempPath, $progress, $options);
+    
+    try {
+        $result = $converter->processVideo($videoUrl);
+        echo "Created {$format}: " . $result->getOutputPath() . "\n";
+    } catch (ConverterException $e) {
+        echo "Failed {$format}: " . $e->getMessage() . "\n";
+    }
+}
+```
+
+### Using Proxy and Rate Limiting
 
 ```php
 $options = new ConverterOptions();
 $options
-    ->setPlaylistStart(1)
-    ->setPlaylistEnd(10)
-    ->setPlaylistItems('1,3,5-7')
-    ->setIgnoreErrors(true);
+    ->setProxy('socks5://127.0.0.1:1080')  // Use SOCKS5 proxy
+    ->setRateLimit(500);                    // Limit to 500 KB/s
 
-$playlistUrl = 'https://www.youtube.com/playlist?list=PLAYLIST_ID';
-$results = $converter->processPlaylist($playlistUrl, $options);
+$converter = new YouTubeConverter($binPath, $outputPath, $tempPath, $progress, $options);
 
-foreach ($results as $result) {
-    echo "Downloaded: " . $result->getTitle() . "\n";
+try {
+    $result = $converter->processVideo($videoUrl);
+    echo "Downloaded via proxy: " . $result->getTitle() . "\n";
+} catch (ConverterException $e) {
+    echo "Proxy error: " . $e->getMessage() . "\n";
+}
+```
+
+### Date Filtering and Size Limits
+
+```php
+$options = new ConverterOptions();
+$options
+    ->setDateAfter('20240101')        // Only videos after Jan 1, 2024
+    ->setDateBefore('20241231')       // Only videos before Dec 31, 2024
+    ->setFileSizeLimit('100M');       // Maximum 100MB files
+
+$converter = new YouTubeConverter($binPath, $outputPath, $tempPath, $progress, $options);
+
+try {
+    $result = $converter->processVideo($videoUrl);
+    echo "Downloaded (with filters): " . $result->getTitle() . "\n";
+} catch (ConverterException $e) {
+    echo "Filtered out or error: " . $e->getMessage() . "\n";
 }
 ```
 
 ## Progress Tracking Examples
 
-### Basic Progress Tracking
+### Custom Progress Handler
 
 ```php
-$videoId = 'VIDEO_ID';
-$converter->processVideo($videoUrl);
+use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
 
-// Check progress
-$progress = $converter->getProgress($videoId);
-echo "Status: " . $progress->getStatus() . "\n";
-echo "Progress: " . $progress->getPercentage() . "%\n";
-echo "Message: " . $progress->getMessage() . "\n";
+class CustomProgress extends FileProgress 
+{
+    public function update(string $id, string $status, float $progress, string $message): void
+    {
+        // Call parent to save to file
+        parent::update($id, $status, $progress, $message);
+        
+        // Custom progress display
+        $progressBar = str_repeat('█', (int)($progress / 5)) . str_repeat('░', 20 - (int)($progress / 5));
+        echo "\r[{$progressBar}] " . round($progress, 1) . "% - {$message}";
+        
+        if ($status === 'completed') {
+            echo "\n✓ Conversion completed!\n";
+        } elseif ($status === 'error') {
+            echo "\n✗ Conversion failed!\n";
+        }
+    }
+}
+
+$progress = new CustomProgress(__DIR__ . '/progress');
+$converter = new YouTubeConverter($binPath, $outputPath, $tempPath, $progress, $options);
 ```
 
-### Real-time Progress with Redis
+### Redis Progress Tracking
 
 ```php
 use Darkwob\YoutubeMp3Converter\Progress\RedisProgress;
 
-// Setup Redis progress tracker
+// Using Redis extension
 $redis = new \Redis();
 $redis->connect('127.0.0.1', 6379);
-$progress = new RedisProgress($redis);
+$redis->auth('your-password'); // If password is set
 
-// Initialize converter with Redis progress
-$converter = new YouTubeConverter(
-    __DIR__ . '/bin',
-    __DIR__ . '/downloads',
-    __DIR__ . '/temp',
-    $progress
+$progress = new RedisProgress($redis, 'converter:', 3600); // 1 hour TTL
+
+$converter = new YouTubeConverter($binPath, $outputPath, $tempPath, $progress, $options);
+
+try {
+    $result = $converter->processVideo($videoUrl);
+    echo "Downloaded: " . $result->getTitle() . "\n";
+} catch (ConverterException $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+}
+```
+
+### Monitoring Progress in Real-time
+
+```php
+// Start conversion in background
+$pid = pcntl_fork();
+
+if ($pid == 0) {
+    // Child process - do conversion
+    try {
+        $result = $converter->processVideo($videoUrl);
+        exit(0);
+    } catch (ConverterException $e) {
+        exit(1);
+    }
+} else {
+    // Parent process - monitor progress
+    $videoId = uniqid('video_', true);
+    
+    while (true) {
+        $progressData = $progress->get($videoId);
+        
+        if ($progressData) {
+            echo "\rProgress: {$progressData['progress']}% - {$progressData['message']}";
+            
+            if ($progressData['status'] === 'completed') {
+                echo "\nConversion completed!\n";
+                break;
+            } elseif ($progressData['status'] === 'error') {
+                echo "\nConversion failed!\n";
+                break;
+            }
+        }
+        
+        sleep(1);
+    }
+    
+    pcntl_wait($status);
+}
+```
+
+## Remote Converter Examples
+
+### Basic Remote Conversion
+
+```php
+use Darkwob\YoutubeMp3Converter\Converter\Remote\RemoteConverter;
+use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
+
+$progress = new FileProgress(__DIR__ . '/progress');
+
+$remoteConverter = new RemoteConverter(
+    'https://your-converter-server.com', // Server URL
+    'your-auth-token',                    // Authentication token
+    $progress,                            // Progress tracker
+    ['format' => 'mp3', 'quality' => 0], // Options
+    3600,                                 // Timeout (1 hour)
+    10                                    // Connection timeout
 );
 
-// Process video
-$converter->processVideo($videoUrl);
-
-// Check progress in real-time
-while (true) {
-    $status = $progress->get($videoId);
-    if ($status['status'] === 'completed') {
-        echo "Download completed!\n";
-        break;
-    } elseif ($status['status'] === 'error') {
-        echo "Error: " . $status['message'] . "\n";
-        break;
-    }
-    echo "Progress: " . $status['percentage'] . "%\n";
-    sleep(1);
+try {
+    $result = $remoteConverter->processVideo($videoUrl);
+    echo "Remote conversion completed: " . $result->getTitle() . "\n";
+    echo "File downloaded to: " . $result->getOutputPath() . "\n";
+} catch (ConverterException $e) {
+    echo "Remote conversion error: " . $e->getMessage() . "\n";
 }
 ```
 
 ## Error Handling Examples
 
-### Basic Error Handling
+### Comprehensive Error Handling
 
 ```php
 try {
     $result = $converter->processVideo($videoUrl);
+    echo "Success: " . $result->getTitle() . "\n";
+    
 } catch (ConverterException $e) {
-    switch ($e->getCode()) {
-        case ConverterException::VIDEO_NOT_FOUND:
-            echo "Video was not found or has been removed\n";
-            break;
-        case ConverterException::NETWORK_ERROR:
-            echo "Network connection error\n";
-            break;
-        case ConverterException::CONVERSION_FAILED:
-            echo "Failed to convert video\n";
-            break;
-        case ConverterException::FFMPEG_ERROR:
-            echo "FFmpeg error: " . $e->getMessage() . "\n";
-            break;
-        default:
-            echo "Unknown error: " . $e->getMessage() . "\n";
+    
+    $message = $e->getMessage();
+    
+    // Check specific error types
+    if (str_contains($message, 'Invalid URL')) {
+        echo "Please check the YouTube URL format.\n";
+    } elseif (str_contains($message, 'Download failed')) {
+        echo "Could not download video. Check your internet connection.\n";
+    } elseif (str_contains($message, 'Conversion failed')) {
+        echo "FFmpeg conversion failed. Check FFmpeg installation.\n";
+    } elseif (str_contains($message, 'Missing dependency')) {
+        echo "Required software not found. Install FFmpeg and yt-dlp.\n";
+    } elseif (str_contains($message, 'Network error')) {
+        echo "Network connection issue. Try again later.\n";
+    } else {
+        echo "Unexpected error: " . $message . "\n";
     }
+    
+    // Log error for debugging
+    error_log("Converter error: " . $message);
 }
 ```
 
-### Advanced Error Recovery
+### Retry Logic
 
 ```php
-class VideoDownloader {
-    private $converter;
-    private $maxRetries = 3;
-    private $retryDelay = 5; // seconds
-
-    public function downloadWithRetry($videoUrl) {
-        $attempts = 0;
-        while ($attempts < $this->maxRetries) {
-            try {
-                return $this->converter->processVideo($videoUrl);
-            } catch (ConverterException $e) {
-                $attempts++;
-                if ($e->getCode() === ConverterException::NETWORK_ERROR) {
-                    if ($attempts < $this->maxRetries) {
-                        echo "Network error, retrying in {$this->retryDelay} seconds...\n";
-                        sleep($this->retryDelay);
-                        continue;
-                    }
-                }
-                throw $e; // Re-throw if not a network error or max retries reached
+function convertWithRetry($converter, $url, $maxRetries = 3) {
+    $attempt = 0;
+    
+    while ($attempt < $maxRetries) {
+        try {
+            return $converter->processVideo($url);
+        } catch (ConverterException $e) {
+            $attempt++;
+            
+            if ($attempt >= $maxRetries) {
+                throw $e; // Final attempt failed
             }
+            
+            echo "Attempt {$attempt} failed: " . $e->getMessage() . "\n";
+            echo "Retrying in 5 seconds...\n";
+            sleep(5);
         }
-        throw new ConverterException("Max retry attempts reached");
     }
+}
+
+try {
+    $result = convertWithRetry($converter, $videoUrl);
+    echo "Success after retry: " . $result->getTitle() . "\n";
+} catch (ConverterException $e) {
+    echo "All retry attempts failed: " . $e->getMessage() . "\n";
 }
 ```

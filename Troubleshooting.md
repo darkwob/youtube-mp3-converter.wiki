@@ -1,32 +1,72 @@
-# Getting Started
-
-// ... existing code ...
-
 # Troubleshooting
 
-## Common Issues
+## System Requirements
 
-### FFmpeg Not Found
+### PHP Version Check
 
-**Problem:** Error message "FFmpeg binary not found" or similar.
+**Problem:** PHP version incompatibility.
+
+**Required:** PHP 8.4 or higher
+
+**Check your version:**
+```bash
+php -v
+```
 
 **Solution:**
-1. Ensure FFmpeg is installed:
+- Update PHP to 8.4+ 
+- For Ubuntu/Debian: `sudo apt install php8.4-cli php8.4-fpm`
+- For CentOS/RHEL: `sudo dnf install php84-php-cli`
+- For Windows: Download from php.net
+- For macOS: `brew install php@8.4`
+
+### Missing Dependencies
+
+**Problem:** Error message "FFmpeg binary not found" or "yt-dlp not found".
+
+**Solution:**
+1. Install FFmpeg:
 ```bash
 # Check FFmpeg installation
 ffmpeg -version
 
 # Install if missing
-# Windows: Download from ffmpeg.org
-# Linux:
+# Windows: Download from ffmpeg.org or use Chocolatey
+choco install ffmpeg
+
+# Linux (Ubuntu/Debian):
 sudo apt update && sudo apt install ffmpeg
+
+# Linux (CentOS/RHEL):
+sudo dnf install ffmpeg
+
 # macOS:
 brew install ffmpeg
 ```
 
-2. Verify the path in your `.env` file:
-```env
-FFMPEG_PATH=/path/to/ffmpeg
+2. Install yt-dlp:
+```bash
+# Check yt-dlp installation
+yt-dlp --version
+
+# Install via pip
+pip install yt-dlp
+
+# Or download binary from GitHub releases
+# Windows: Place yt-dlp.exe in your bin directory
+# Linux/macOS: Place yt-dlp in your bin directory and make executable
+chmod +x yt-dlp
+```
+
+3. Verify paths in your constructor:
+```php
+$converter = new YouTubeConverter(
+    '/usr/local/bin',  // Path containing ffmpeg and yt-dlp
+    $outputPath,
+    $tempPath,
+    $progress,
+    $options
+);
 ```
 
 ### Permission Denied
@@ -67,9 +107,11 @@ ini_set('memory_limit', '256M');
 ```php
 $options = new ConverterOptions();
 $options
-    ->setNetworkTimeout(30)
-    ->setMaxRetries(3)
-    ->setProxy('socks5://127.0.0.1:1080'); // If needed
+    ->setProxy('socks5://127.0.0.1:1080')  // If using proxy
+    ->setRateLimit(500);                   // Limit download speed
+
+// For timeout issues, try downloading smaller files first
+// or check your internet connection
 ```
 
 ## Dependencies
@@ -84,11 +126,14 @@ php -m | grep -E "curl|json|mbstring|redis"
 
 # Install missing extensions
 # Ubuntu/Debian:
-sudo apt install php8.0-curl php8.0-json php8.0-mbstring php8.0-redis
+sudo apt install php8.4-curl php8.4-json php8.4-mbstring php8.4-redis
+
+# CentOS/RHEL:
+sudo dnf install php84-php-curl php84-php-json php84-php-mbstring php84-php-redis
 
 # macOS:
-brew install php@8.0
-brew install php@8.0-redis
+brew install php@8.4
+brew install php@8.4-redis
 
 # Windows:
 # Enable extensions in php.ini
@@ -109,49 +154,58 @@ composer clear-cache
 # Update dependencies
 composer update
 
-# Install with specific versions
-composer require predis/predis:^2.0
-composer require php-ffmpeg/php-ffmpeg:^1.0
+# Install with specific versions if needed
+composer require darkwob/youtube-mp3-converter
 ```
 
 ## Error Messages
 
-### Common Error Codes
+### Common Error Messages
 
+**"Invalid URL"** - Check YouTube URL format
 ```php
-// Video Related
-404: "Video not found or removed"
-400: "Invalid video URL"
-403: "Access denied or private video"
-
-// Network Related
-500: "Network connection error"
-502: "Bad gateway"
-504: "Gateway timeout"
-
-// Conversion Related
-600: "Conversion process failed"
-601: "FFmpeg error"
-602: "Output format not supported"
-
-// Storage Related
-507: "Insufficient disk space"
-700: "Storage error"
-701: "Invalid data format"
+// Valid URLs:
+https://www.youtube.com/watch?v=VIDEO_ID
+https://youtu.be/VIDEO_ID
+https://www.youtube.com/watch?v=VIDEO_ID&t=30s
 ```
 
-### Debug Mode
+**"Download failed"** - Video may be:
+- Private or deleted
+- Geo-restricted 
+- Age-restricted
+- Copyright protected
 
-Enable debug mode for detailed error messages:
+**"Conversion failed"** - Check:
+- FFmpeg installation
+- Sufficient disk space
+- File permissions
+- Audio format support
+
+**"Missing dependency"** - Install:
+- FFmpeg (for audio conversion)
+- yt-dlp (for video downloading)
+
+**"Permission denied"** - Fix file permissions:
+```bash
+chmod 755 downloads/ temp/ progress/
+```
+
+### Debug Information
+
+Get detailed error information:
 
 ```php
-use Darkwob\YoutubeMp3Converter\Converter\Options\ConverterOptions;
-
-$options = new ConverterOptions();
-$options->setDebug(true);
-
-// Or in .env
-DEBUG_MODE=true
+try {
+    $result = $converter->processVideo($url);
+} catch (ConverterException $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+    echo "File: " . $e->getFile() . "\n";
+    echo "Line: " . $e->getLine() . "\n";
+    
+    // Enable error logging
+    error_log("Converter error: " . $e->getMessage());
+}
 ```
 
 ## FAQ
@@ -159,37 +213,62 @@ DEBUG_MODE=true
 ### Q: Why is the conversion slow?
 **A:** Several factors can affect conversion speed:
 - Network bandwidth
-- Server CPU load
+- Server CPU load  
 - Video quality/length
-- FFmpeg settings
+- FFmpeg processing
 
 Try optimizing with:
 ```php
 $options = new ConverterOptions();
 $options
-    ->setAudioQuality('192k')  // Lower quality
-    ->setBufferSize(1024 * 512)  // Smaller buffer
-    ->setThreads(2);  // Limit CPU usage
+    ->setAudioQuality(2)          // Lower quality (faster)
+    ->setRateLimit(1000);         // Increase download speed limit
 ```
 
 ### Q: Can I download age-restricted videos?
-**A:** Yes, but you need to:
-1. Use authentication
-2. Comply with YouTube's terms
+**A:** Age-restricted videos may require authentication. The converter will attempt to download but may fail for some restricted content.
+
+### Q: What audio quality should I use?
+**A:** Quality scale 0-9:
+- 0: Highest quality (largest file)
+- 2-3: Good balance
+- 5-6: Moderate quality (smaller file)
+- 9: Lowest quality (smallest file)
+
+### Q: How do I handle large playlists?
+**A:** Current version focuses on single videos. For multiple videos:
 ```php
-$options = new ConverterOptions();
-$options->setCookieFile('/path/to/cookies.txt');
+$videos = ['url1', 'url2', 'url3'];
+foreach ($videos as $url) {
+    try {
+        $result = $converter->processVideo($url);
+        echo "Downloaded: " . $result->getTitle() . "\n";
+    } catch (ConverterException $e) {
+        echo "Failed: " . $e->getMessage() . "\n";
+    }
+}
 ```
 
-### Q: How to handle large playlists?
-**A:** Use pagination and batch processing:
+### Q: Can I run conversions in parallel?
+**A:** Yes, using process forking or separate PHP processes:
 ```php
-$options = new ConverterOptions();
-$options
-    ->setPlaylistStart(1)
-    ->setPlaylistEnd(10)
-    ->setMaxDownloads(5)
-    ->setIgnoreErrors(true);
+// Fork multiple processes
+$pids = [];
+foreach ($videos as $url) {
+    $pid = pcntl_fork();
+    if ($pid == 0) {
+        // Child process
+        $converter->processVideo($url);
+        exit(0);
+    } else {
+        $pids[] = $pid;
+    }
+}
+
+// Wait for all to complete
+foreach ($pids as $pid) {
+    pcntl_waitpid($pid, $status);
+}
 ```
 
 ### Q: Redis connection issues?
@@ -200,16 +279,49 @@ try {
     $redis = new \Redis();
     $redis->connect('127.0.0.1', 6379);
     $redis->ping();
+    echo "Redis connection successful\n";
 } catch (\Exception $e) {
-    echo "Redis connection failed: " . $e->getMessage();
+    echo "Redis connection failed: " . $e->getMessage() . "\n";
 }
 
-// Use Predis for more flexibility
+// Use Predis as alternative
 $predis = new \Predis\Client([
     'scheme' => 'tcp',
-    'host'   => '127.0.0.1',
+    'host'   => '127.0.0.1', 
     'port'   => 6379,
     'password' => null,
     'database' => 0
 ]);
+
+$progress = new RedisProgress($predis, 'converter:', 3600);
+```
+
+### Q: What file formats are supported?
+**A:** Supported audio formats:
+- mp3 (most compatible)
+- aac (good compression)
+- wav (uncompressed)
+- m4a (Apple format)
+- opus (best compression)
+- vorbis (OGG format)
+- flac (lossless)
+
+### Q: How to handle errors gracefully?
+**A:** Implement comprehensive error handling:
+```php
+function safeConvert($converter, $url) {
+    try {
+        return $converter->processVideo($url);
+    } catch (ConverterException $e) {
+        // Log error
+        error_log("Conversion failed for $url: " . $e->getMessage());
+        
+        // Return error info instead of throwing
+        return [
+            'success' => false,
+            'error' => $e->getMessage(),
+            'url' => $url
+        ];
+    }
+}
 ```

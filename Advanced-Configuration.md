@@ -1,7 +1,3 @@
-# Getting Started
-
-// ... existing code ...
-
 # Advanced Configuration
 
 ## Audio Formats
@@ -15,22 +11,31 @@ $options = new ConverterOptions();
 
 // MP3 Format (Default)
 $options->setAudioFormat('mp3')
-        ->setAudioQuality('320k');  // 128k, 192k, 256k, 320k
+        ->setAudioQuality(0);  // 0-9 scale (0 = highest quality)
 
-// AAC Format
+// AAC Format  
 $options->setAudioFormat('aac')
-        ->setAudioQuality('256k');
+        ->setAudioQuality(2);  // 0-9 scale
 
 // WAV Format
 $options->setAudioFormat('wav')
-        ->setAudioQuality('best');
+        ->setAudioQuality(0);  // Always highest quality for WAV
 
 // FLAC Format
-$options->setAudioFormat('flac');
+$options->setAudioFormat('flac')
+        ->setAudioQuality(0);  // Lossless compression
 
 // M4A Format
 $options->setAudioFormat('m4a')
-        ->setAudioQuality('192k');
+        ->setAudioQuality(1);  // 0-9 scale
+
+// Opus Format
+$options->setAudioFormat('opus')
+        ->setAudioQuality(3);  // Good quality/size balance
+
+// Vorbis Format  
+$options->setAudioFormat('vorbis')
+        ->setAudioQuality(2);  // OGG Vorbis
 ```
 
 ## Metadata Options
@@ -40,16 +45,13 @@ Configure metadata and thumbnails:
 ```php
 $options = new ConverterOptions();
 $options
-    ->setAddMetadata(true)           // Add ID3 tags
-    ->setAddThumbnail(true)          // Embed album art
-    ->setMetadataFields([
-        'title' => true,
-        'artist' => true,
-        'album' => true,
-        'date' => true,
-        'description' => false,
-        'genre' => true
-    ]);
+    ->setMetadata([                  // Set custom metadata
+        'artist' => 'Artist Name',
+        'album' => 'Album Name', 
+        'genre' => 'Music',
+        'date' => '2024'
+    ])
+    ->enableThumbnail(true);         // Embed thumbnail as album art
 ```
 
 ## Output Templates
@@ -80,11 +82,9 @@ Configure network-related options:
 $options = new ConverterOptions();
 $options
     ->setProxy('socks5://127.0.0.1:1080')          // Use proxy
-    ->setNetworkTimeout(30)                         // Timeout in seconds
-    ->setMaxRetries(3)                             // Max retry attempts
-    ->setBufferSize(1024 * 1024)                   // Buffer size (1MB)
-    ->setRateLimit(500)                            // Download speed limit (KB/s)
-    ->setForceIpv4(true);                          // Force IPv4
+    ->setRateLimit(500);                           // Download speed limit (KB/s)
+    
+// Note: Other network options may depend on yt-dlp configuration
 ```
 
 ## Redis Configuration
@@ -115,29 +115,32 @@ $progress = new RedisProgress($redis, 7200); // 2 hours
 
 ## Playlist Options
 
-Advanced playlist processing options:
+Configure playlist processing:
 
 ```php
 $options = new ConverterOptions();
-$options
-    ->setPlaylistStart(1)                          // Start from first video
-    ->setPlaylistEnd(10)                           // Process first 10 videos
-    ->setPlaylistItems('1,3,5-7')                  // Specific videos
-    ->setReversePlaylist(false)                    // Process in order
-    ->setRandomPlaylist(false)                     // No random selection
-    ->setIgnoreErrors(true);                       // Continue on errors
+$options->setPlaylistItems('1,3,5-7');            // Process specific items
+
+// Note: Current version focuses on single video processing
+// Playlist support may be added in future versions
 ```
 
-## FFmpeg Options
+## Date Filtering
 
-Custom FFmpeg configurations:
+Filter videos by date range:
 
 ```php
 $options = new ConverterOptions();
 $options
-    ->setAudioCodec('libmp3lame')                 // Specific codec
-    ->setBitrate('320k')                          // Bitrate
-    ->setSampleRate(44100)                        // Sample rate
-    ->setChannels(2)                              // Stereo
-    ->setVolumeBoost(1.5)                         // Volume multiplier
-    ->setNormalizeAudio(true);                    // Normalize volume
+    ->setDateAfter('20240101')                     // Videos after this date (YYYYMMDD)
+    ->setDateBefore('20241231');                   // Videos before this date (YYYYMMDD)
+```
+
+## File Size Limits
+
+Set file size constraints:
+
+```php
+$options = new ConverterOptions();
+$options->setFileSizeLimit('100M');               // Maximum file size (50M, 100M, 1G, etc.)
+```
