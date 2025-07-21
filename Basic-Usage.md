@@ -20,10 +20,10 @@ If you haven't completed these steps, see **[Getting Started](Getting-Started.md
 
 require_once 'vendor/autoload.php';
 
-use Darkweb\YoutubeMp3Converter\Converter\YouTubeConverter;
-use Darkweb\YoutubeMp3Converter\Progress\FileProgress;
+use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
+use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
 
-// Create converter (binaries auto-detected in bin/)
+// Create converter (binaries auto-detected with Windows support)
 $converter = new YouTubeConverter(
     outputPath: './downloads',
     tempPath: './temp',
@@ -48,14 +48,14 @@ echo "Video ID: {$result->getVideoId()}\n";
 ```php
 <?php
 
-use Darkweb\YoutubeMp3Converter\Converter\YouTubeConverter;
-use Darkweb\YoutubeMp3Converter\Converter\Options\ConverterOptions;
-use Darkweb\YoutubeMp3Converter\Progress\FileProgress;
+use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
+use Darkwob\YoutubeMp3Converter\Converter\Options\ConverterOptions;
+use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
 
 // Configure conversion options
 $options = new ConverterOptions();
 $options->setAudioFormat('mp3')
-        ->setAudioQuality(5);        // Quality scale 0-9 (9 = highest)
+        ->setAudioQuality(0);        // Quality scale 0-9 (0 = highest)
 
 // Create converter with options
 $converter = new YouTubeConverter(
@@ -142,22 +142,31 @@ $result = $converter->processVideo('https://www.youtube.com/watch?v=VIDEO_ID');
 ```php
 <?php
 
-use Darkweb\YoutubeMp3Converter\Converter\Exceptions\ConverterException;
+use Darkwob\YoutubeMp3Converter\Converter\Exceptions\{
+    ConverterException,
+    InvalidUrlException,
+    BinaryNotFoundException,
+    DirectoryException,
+    ProcessException,
+    NetworkException
+};
 
 try {
     $result = $converter->processVideo('https://www.youtube.com/watch?v=INVALID_ID');
     echo "Success: {$result->getTitle()}\n";
     
+} catch (InvalidUrlException $e) {
+    echo "Invalid URL: " . $e->getMessage() . "\n";
+} catch (BinaryNotFoundException $e) {
+    echo "Missing binary: " . $e->getMessage() . "\n";
+} catch (DirectoryException $e) {
+    echo "Directory error: " . $e->getMessage() . "\n";
+} catch (ProcessException $e) {
+    echo "Process error: " . $e->getMessage() . "\n";
+} catch (NetworkException $e) {
+    echo "Network error: " . $e->getMessage() . "\n";
 } catch (ConverterException $e) {
     echo "Conversion error: " . $e->getMessage() . "\n";
-    
-    // Handle different error types
-    if (strpos($e->getMessage(), 'not found') !== false) {
-        echo "Video not found or private\n";
-    } elseif (strpos($e->getMessage(), 'network') !== false) {
-        echo "Network connectivity issue\n";
-    }
-    
 } catch (\Exception $e) {
     echo "Unexpected error: " . $e->getMessage() . "\n";
 }

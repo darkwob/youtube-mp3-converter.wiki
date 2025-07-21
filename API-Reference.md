@@ -14,19 +14,19 @@ namespace Darkwob\YoutubeMp3Converter\Converter;
 class YouTubeConverter implements ConverterInterface
 {
     /**
-     * Constructor (5 parameters required)
-     * @param string $binPath       Path to FFmpeg and yt-dlp binary directory
+     * Constructor with intelligent binary detection
      * @param string $outputPath    Path to output directory
      * @param string $tempPath      Path to temporary directory
      * @param ProgressInterface $progress Progress tracker instance
-     * @param ConverterOptions|null $options Converter options
+     * @param ConverterOptions|null $options Converter options (optional)
+     * @param string|null $binPath  Path to binary directory (optional, auto-detected)
      */
     public function __construct(
-        string $binPath,
         string $outputPath,
         string $tempPath,
         ProgressInterface $progress,
-        ?ConverterOptions $options = null
+        ?ConverterOptions $options = null,
+        ?string $binPath = null
     );
 
     /**
@@ -287,6 +287,199 @@ class RedisProgress implements ProgressInterface
     public function update(string $id, string $status, float $progress, string $message): void;
     public function get(string $id): ?array;
     public function remove(string $id): void;
+}
+```
+
+## DirectoryManager Class
+
+Handles directory operations with Windows compatibility.
+
+```php
+namespace Darkwob\YoutubeMp3Converter\Converter\Util;
+
+class DirectoryManager
+{
+    /**
+     * Constructor
+     * @param string $outputPath    Output directory path
+     * @param string $tempPath      Temporary directory path
+     */
+    public function __construct(string $outputPath, string $tempPath);
+
+    /**
+     * Ensure directories exist and are writable
+     * @throws DirectoryException   If directories cannot be created or accessed
+     */
+    public function ensureDirectoriesExist(): void;
+
+    /**
+     * Create temporary directory with unique name
+     * @param string $prefix        Prefix for temp directory name
+     * @return string               Path to created temp directory
+     * @throws DirectoryException   If directory cannot be created
+     */
+    public function createTempDirectory(string $prefix = 'ytdl_'): string;
+
+    /**
+     * Clean up temporary files
+     * @param string $path          Path to clean up
+     * @return bool                 True if cleanup was successful
+     */
+    public function cleanupTempFiles(string $path): bool;
+
+    /**
+     * Validate directory permissions
+     * @param string $directory     Directory to validate
+     * @throws DirectoryException   If directory permissions are insufficient
+     */
+    public function validateDirectoryPermissions(string $directory): void;
+
+    /**
+     * Normalize Windows path
+     * @param string $path          Path to normalize
+     * @return string               Normalized path
+     */
+    public static function normalizeWindowsPath(string $path): string;
+
+    /**
+     * Validate Windows path
+     * @param string $path          Path to validate
+     * @return bool                 True if path is valid
+     */
+    public static function validateWindowsPath(string $path): bool;
+}
+```
+
+## ProcessManager Class
+
+Handles process execution with Windows compatibility.
+
+```php
+namespace Darkwob\YoutubeMp3Converter\Converter\Util;
+
+class ProcessManager
+{
+    /**
+     * Constructor
+     * @param string $binPath       Path to binary directory
+     */
+    public function __construct(string $binPath);
+
+    /**
+     * Execute yt-dlp command
+     * @param array $arguments      Command arguments
+     * @param string|null $workingDir Working directory
+     * @return string               Command output
+     * @throws ProcessException     If process execution fails
+     */
+    public function executeYtDlp(array $arguments, ?string $workingDir = null): string;
+
+    /**
+     * Execute FFmpeg command
+     * @param array $arguments      Command arguments
+     * @param string|null $workingDir Working directory
+     * @param int $timeout          Process timeout in seconds
+     * @return string               Command output
+     * @throws ProcessException     If process execution fails
+     */
+    public function executeFfmpeg(array $arguments, ?string $workingDir = null, int $timeout = 3600): string;
+
+    /**
+     * Get video information
+     * @param string $url           YouTube URL
+     * @return array                Video metadata
+     * @throws ProcessException     If process execution fails
+     */
+    public function getVideoInfo(string $url): array;
+
+    /**
+     * Setup Windows environment
+     * @return array                Environment variables
+     */
+    private function setupWindowsEnvironment(): array;
+
+    /**
+     * Handle process result
+     * @param Process $process      Symfony Process instance
+     * @param string $command       Command being executed
+     * @return string               Process output
+     * @throws ProcessException     If process execution fails
+     */
+    private function handleProcessResult(Process $process, string $command): string;
+}
+```
+
+## PlatformDetector Class
+
+Utility for platform detection and binary management.
+
+```php
+namespace Darkwob\YoutubeMp3Converter\Converter\Util;
+
+class PlatformDetector
+{
+    /**
+     * Check if running on Windows
+     * @return bool                 True if running on Windows
+     */
+    public static function isWindows(): bool;
+
+    /**
+     * Get executable path
+     * @param string $binary        Binary name (without extension)
+     * @param string|null $customPath Custom path to binary
+     * @return string               Full path to executable
+     * @throws BinaryNotFoundException If binary not found
+     */
+    public static function getExecutablePath(string $binary, ?string $customPath = null): string;
+
+    /**
+     * Check requirements
+     * @param array $binaries       List of required binaries
+     * @param string|null $binPath  Custom binary path
+     * @return array                Status of each binary
+     */
+    public static function checkRequirements(array $binaries, ?string $binPath = null): array;
+}
+```
+
+## Exception Classes
+
+### ConverterException
+
+Main exception class with specific exception types.
+
+```php
+namespace Darkwob\YoutubeMp3Converter\Converter\Exceptions;
+
+class ConverterException extends \Exception
+{
+    // Base exception class
+}
+
+class InvalidUrlException extends ConverterException
+{
+    // URL validation failures
+}
+
+class BinaryNotFoundException extends ConverterException
+{
+    // Missing binary executables
+}
+
+class DirectoryException extends ConverterException
+{
+    // Directory creation and permission issues
+}
+
+class ProcessException extends ConverterException
+{
+    // Binary execution failures
+}
+
+class NetworkException extends ConverterException
+{
+    // Network connection and timeout issues
 }
 ```
 

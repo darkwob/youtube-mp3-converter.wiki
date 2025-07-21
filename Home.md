@@ -1,20 +1,22 @@
 # YouTube MP3 Converter
 
-A powerful PHP library for converting YouTube videos to MP3 format with advanced features, cross-platform support, and flexible binary management.
+A powerful PHP library for converting YouTube videos to MP3 format with advanced features, enhanced Windows support, cross-platform compatibility, and intelligent binary management.
 
 ## Key Features
 
 - 🎵 **YouTube to MP3 Conversion**: High-quality audio extraction
-- 🚀 **Cross-Platform**: Works on Windows, Linux, and macOS
-- 📁 **Manual Binary Management**: You control your tools (no auto-downloads)
+- 🚀 **Cross-Platform**: Enhanced Windows support with path normalization
+- 📁 **Intelligent Binary Management**: Auto-detection with fallback options
 - ⚙️ **Flexible Configuration**: Custom paths, quality settings, metadata
 - 📊 **Progress Tracking**: Real-time conversion progress
-- 🔄 **Modern PHP**: Built for PHP 8.4+ with strict typing
+- 🔄 **Modern PHP**: Built for PHP 8.3+ with strict typing
 - 🛠️ **Easy Integration**: Simple API with powerful customization
+- 🪟 **Windows Ready**: Native Windows path handling and binary detection
+- 🔧 **Advanced Error Handling**: Specific exception types with helpful messages
 
 ## Requirements
 
-- **PHP**: 8.4 or higher
+- **PHP**: 8.3 or higher
 - **External Tools** (manual installation):
   - [yt-dlp](https://github.com/yt-dlp/yt-dlp) - YouTube video downloader
   - [FFmpeg](https://ffmpeg.org/) - Audio/video processing
@@ -24,7 +26,7 @@ A powerful PHP library for converting YouTube videos to MP3 format with advanced
 ### 1. Install via Composer
 
 ```bash
-composer require darkweb/youtube-mp3-converter
+composer require darkwob/youtube-mp3-converter
 ```
 
 ### 2. Setup Binary Directory
@@ -51,10 +53,10 @@ your-project/
 ```php
 <?php
 
-use Darkweb\YoutubeMp3Converter\Converter\YouTubeConverter;
-use Darkweb\YoutubeMp3Converter\Progress\FileProgress;
+use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
+use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
 
-// Create converter (binaries auto-detected in bin/)
+// Create converter (binaries auto-detected)
 $converter = new YouTubeConverter(
     outputPath: './downloads',
     tempPath: './temp',
@@ -77,7 +79,7 @@ The library uses a flexible binary management system:
 Place binaries in `bin/` directory - they're detected automatically:
 
 ```php
-use Darkweb\YoutubeMp3Converter\Converter\Util\PlatformDetector;
+use Darkwob\YoutubeMp3Converter\Converter\Util\PlatformDetector;
 
 // Check if binaries are available
 $requirements = PlatformDetector::checkRequirements(['yt-dlp', 'ffmpeg']);
@@ -95,15 +97,15 @@ foreach ($requirements as $binary => $info) {
 You can override default binary locations:
 
 ```php
-// Get executable path (auto-detection)
+// Get executable path (auto-detection with Windows support)
 $ytdlp = PlatformDetector::getExecutablePath('yt-dlp');
 
 // Get executable path (custom location)
 $ffmpeg = PlatformDetector::getExecutablePath('ffmpeg', '/usr/local/bin/ffmpeg');
 
-// Use with proc_open
-$command = [$ytdlp, '--version'];
-proc_open($command, [...], $pipes);
+// Platform-specific binary names are handled automatically
+// Windows: yt-dlp.exe, ffmpeg.exe
+// Linux/macOS: yt-dlp, ffmpeg
 ```
 
 ## Documentation
@@ -128,9 +130,10 @@ proc_open($command, [...], $pipes);
 - **Extension Handling**: `.exe` on Windows, none on Unix systems
 
 ### ✅ Modern PHP
-- **PHP 8.4+**: Latest features and performance
+- **PHP 8.3+**: Latest features and performance
 - **Strict Types**: Type safety throughout
-- **Exception Handling**: Clear error messages with solutions
+- **Exception Handling**: Specific exception types with clear error messages
+- **Windows Support**: Native Windows path handling and binary detection
 
 ### ✅ Production Ready
 - **Memory Efficient**: Streams large files

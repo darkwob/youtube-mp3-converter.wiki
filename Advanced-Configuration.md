@@ -144,3 +144,43 @@ Set file size constraints:
 $options = new ConverterOptions();
 $options->setFileSizeLimit('100M');               // Maximum file size (50M, 100M, 1G, etc.)
 ```
+
+## Windows-Specific Configuration
+
+Configure Windows-specific options:
+
+```php
+use Darkwob\YoutubeMp3Converter\Converter\Util\DirectoryManager;
+use Darkwob\YoutubeMp3Converter\Converter\Util\ProcessManager;
+use Darkwob\YoutubeMp3Converter\Converter\Util\PlatformDetector;
+
+// Create directory manager with Windows path handling
+$dirManager = new DirectoryManager(
+    'C:\\Users\\Username\\Music\\Downloads', // Output directory
+    'C:\\Users\\Username\\AppData\\Local\\Temp' // Temp directory
+);
+
+// Ensure directories exist with proper permissions
+try {
+    $dirManager->ensureDirectoriesExist();
+    echo "Directories created and validated\n";
+} catch (DirectoryException $e) {
+    echo "Directory error: " . $e->getMessage() . "\n";
+}
+
+// Create process manager with Windows environment setup
+$processManager = new ProcessManager('C:\\Path\\To\\Binaries');
+
+// Check if running on Windows
+if (PlatformDetector::isWindows()) {
+    // Windows-specific setup
+    echo "Running on Windows - using platform-specific paths\n";
+    
+    // Create temporary directory with Windows compatibility
+    $tempDir = $dirManager->createTempDirectory('ytdl_win_');
+    echo "Created Windows-compatible temp directory: {$tempDir}\n";
+    
+    // Clean up when done
+    $dirManager->cleanupTempFiles($tempDir);
+}
+```

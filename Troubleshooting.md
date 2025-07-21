@@ -6,7 +6,7 @@
 
 **Problem:** PHP version incompatibility.
 
-**Required:** PHP 8.4 or higher
+**Required:** PHP 8.3 or higher
 
 **Check your version:**
 ```bash
@@ -15,10 +15,10 @@ php -v
 
 **Solution:**
 - Update PHP to 8.4+ 
-- For Ubuntu/Debian: `sudo apt install php8.4-cli php8.4-fpm`
-- For CentOS/RHEL: `sudo dnf install php84-php-cli`
+- For Ubuntu/Debian: `sudo apt install php8.3-cli php8.3-fpm`
+- For CentOS/RHEL: `sudo dnf install php83-php-cli`
 - For Windows: Download from php.net
-- For macOS: `brew install php@8.4`
+- For macOS: `brew install php@8.3`
 
 ### Missing Dependencies
 
@@ -205,6 +205,79 @@ try {
     
     // Enable error logging
     error_log("Converter error: " . $e->getMessage());
+}
+```
+
+## Windows-Specific Issues
+
+### Path Normalization Issues
+
+**Problem:** Windows path separators or long paths causing errors.
+
+**Solution:** The library now automatically handles Windows path normalization:
+
+```php
+// The library handles these automatically
+$windowsPath = "C:\\Users\\Username\\Documents\\downloads";
+$mixedPath = "C:/Users/Username/Documents/downloads";
+$longPath = "C:\\Users\\Username\\Documents\\very\\long\\path\\that\\exceeds\\windows\\260\\character\\limit\\...";
+
+// If you encounter issues, use the DirectoryManager:
+use Darkwob\YoutubeMp3Converter\Converter\Util\DirectoryManager;
+
+$normalizedPath = DirectoryManager::normalizeWindowsPath($windowsPath);
+$isValid = DirectoryManager::validateWindowsPath($windowsPath);
+
+if (!$isValid) {
+    echo "Path contains invalid characters or exceeds length limits\n";
+}
+```
+
+### Windows Permission Issues
+
+**Problem:** "Access denied" errors when creating directories or files.
+
+**Solution:**
+1. Run your application with administrator privileges
+2. Check folder permissions:
+   - Right-click folder → Properties → Security → Edit
+   - Add your user/application user with Modify permissions
+3. Use the DirectoryManager to validate permissions:
+
+```php
+use Darkwob\YoutubeMp3Converter\Converter\Util\DirectoryManager;
+
+$manager = new DirectoryManager('./downloads', './temp');
+try {
+    $manager->validateDirectoryPermissions('./downloads');
+    echo "Directory permissions are valid\n";
+} catch (DirectoryException $e) {
+    echo "Permission issue: " . $e->getMessage() . "\n";
+}
+```
+
+### Binary Detection Issues
+
+**Problem:** FFmpeg or yt-dlp not found on Windows.
+
+**Solution:**
+1. Ensure binaries are in PATH or in the bin/ directory
+2. Check binary extensions (.exe)
+3. Use the ProcessManager for binary detection:
+
+```php
+use Darkwob\YoutubeMp3Converter\Converter\Util\ProcessManager;
+
+try {
+    $manager = new ProcessManager('./bin');
+    $ytdlpVersion = $manager->executeYtDlp(['--version']);
+    $ffmpegVersion = $manager->executeFfmpeg(['-version']);
+    
+    echo "yt-dlp version: " . $ytdlpVersion . "\n";
+    echo "FFmpeg version: " . $ffmpegVersion . "\n";
+} catch (BinaryNotFoundException $e) {
+    echo "Binary not found: " . $e->getMessage() . "\n";
+    // Installation instructions included in exception message
 }
 ```
 

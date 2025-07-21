@@ -5,7 +5,7 @@ This guide will help you get up and running with the YouTube MP3 Converter libra
 ## Prerequisites
 
 ### System Requirements
-- **PHP 8.4+** with required extensions:
+- **PHP 8.3+** with required extensions:
   - `json` extension
   - `exec()` function enabled
   - File system write permissions
@@ -24,7 +24,7 @@ The library requires two external tools that you must download and install manua
 ### 1. Install Library via Composer
 
 ```bash
-composer require darkweb/youtube-mp3-converter
+composer require darkwob/youtube-mp3-converter
 ```
 
 ### 2. Create Binary Directory
@@ -40,7 +40,7 @@ Your directory structure should look like:
 your-project/
 ├── composer.json
 ├── vendor/
-├── bin/           # Create this directory
+├── bin/           # Optional: Create this directory for manual binary placement
 └── src/
 ```
 
@@ -106,9 +106,9 @@ Check that your binaries are properly installed:
 
 require_once 'vendor/autoload.php';
 
-use Darkweb\YoutubeMp3Converter\Converter\Util\PlatformDetector;
+use Darkwob\YoutubeMp3Converter\Converter\Util\PlatformDetector;
 
-// Check binary requirements
+// Check binary requirements (auto-detects Windows .exe extensions)
 $requirements = PlatformDetector::checkRequirements(['yt-dlp', 'ffmpeg']);
 
 foreach ($requirements as $binary => $info) {
@@ -170,12 +170,12 @@ foreach ($directories as $dir) {
 
 require_once 'vendor/autoload.php';
 
-use Darkweb\YoutubeMp3Converter\Converter\YouTubeConverter;
-use Darkweb\YoutubeMp3Converter\Progress\FileProgress;
-use Darkweb\YoutubeMp3Converter\Converter\Options\ConverterOptions;
+use Darkwob\YoutubeMp3Converter\Converter\YouTubeConverter;
+use Darkwob\YoutubeMp3Converter\Progress\FileProgress;
+use Darkwob\YoutubeMp3Converter\Converter\Options\ConverterOptions;
 
 try {
-    // Create converter instance
+    // Create converter instance (binaries auto-detected)
     $converter = new YouTubeConverter(
         outputPath: './downloads',
         tempPath: './temp',
@@ -197,16 +197,16 @@ If you prefer to install binaries in different locations, you can use custom pat
 ```php
 <?php
 
-use Darkweb\YoutubeMp3Converter\Converter\Util\PlatformDetector;
+use Darkwob\YoutubeMp3Converter\Converter\Util\PlatformDetector;
 
-// Test custom paths
+// Test custom paths (Windows paths automatically normalized)
 try {
-    // Custom yt-dlp location
+    // Custom yt-dlp location (Windows: adds .exe automatically)
     $ytdlp = PlatformDetector::getExecutablePath('yt-dlp', '/usr/local/bin/yt-dlp');
     echo "Custom yt-dlp: {$ytdlp}\n";
     
-    // Custom ffmpeg location  
-    $ffmpeg = PlatformDetector::getExecutablePath('ffmpeg', '/opt/ffmpeg/bin/ffmpeg');
+    // Custom ffmpeg location (cross-platform path handling)
+    $ffmpeg = PlatformDetector::getExecutablePath('ffmpeg', 'C:\\ffmpeg\\bin\\ffmpeg');
     echo "Custom ffmpeg: {$ffmpeg}\n";
     
 } catch (\RuntimeException $e) {
@@ -268,9 +268,13 @@ Once installation is complete:
 ## Platform-Specific Notes
 
 ### Windows
-- Use `.exe` extensions for executables
-- Path separators: `\` (handled automatically)
+- Use `.exe` extensions for executables (handled automatically by the library)
+- Path separators: `\` (normalized automatically)
 - May need to exclude from antivirus scanning
+- Check Windows permissions for directory access
+- Ensure PATH environment variable includes binary locations
+- Windows path length limitations (260 characters) are handled automatically
+- Invalid Windows path characters are detected and reported
 
 ### Linux
 - Ensure execute permissions: `chmod +x`

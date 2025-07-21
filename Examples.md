@@ -148,6 +148,46 @@ foreach ($formats as $format => $options) {
 }
 ```
 
+### Windows Path Handling
+
+```php
+use Darkwob\YoutubeMp3Converter\Converter\Util\DirectoryManager;
+use Darkwob\YoutubeMp3Converter\Converter\Util\PlatformDetector;
+
+// Windows path normalization
+$windowsPath = "C:\\Users\\Username\\Music\\Downloads";
+$normalizedPath = DirectoryManager::normalizeWindowsPath($windowsPath);
+echo "Normalized path: {$normalizedPath}\n";
+
+// Validate Windows path
+$isValid = DirectoryManager::validateWindowsPath($windowsPath);
+if ($isValid) {
+    echo "Path is valid for Windows\n";
+} else {
+    echo "Path contains invalid characters or exceeds length limits\n";
+}
+
+// Platform-specific binary detection
+$isWindows = PlatformDetector::isWindows();
+echo "Running on Windows: " . ($isWindows ? "Yes" : "No") . "\n";
+
+// Get platform-specific binary path
+try {
+    $ytdlpPath = PlatformDetector::getExecutablePath('yt-dlp');
+    echo "yt-dlp path: {$ytdlpPath}\n"; // Will include .exe on Windows
+} catch (BinaryNotFoundException $e) {
+    echo "Binary not found: " . $e->getMessage() . "\n";
+}
+
+// Create converter with Windows compatibility
+$converter = new YouTubeConverter(
+    'C:\\Users\\Username\\Music\\Downloads', // Windows path (automatically normalized)
+    'C:\\Users\\Username\\AppData\\Local\\Temp', // Windows temp path
+    new FileProgress('C:\\Users\\Username\\AppData\\Local\\progress'),
+    $options
+);
+```
+
 ### Using Proxy and Rate Limiting
 
 ```php
